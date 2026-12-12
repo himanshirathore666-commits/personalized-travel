@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoyageAI — Personalized Travel Itinerary &amp; Booking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#planner" class="brand" data-nav="planner">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <div>
+          <span class="brand-name">VoyageAI</span>
+          <span class="brand-sub">Concierge &amp; Bookings</span>
+        </div>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <button class="nav-link active" data-tab="planner" type="button">Plan Trip</button>
+        <button class="nav-link" data-tab="itineraries" type="button">
+          Saved Trips <span class="badge-count" id="savedCountBadge">0</span>
+        </button>
+        <button class="nav-link" data-tab="bookings" type="button">
+          Bookings <span class="badge-count" id="bookingsCountBadge">0</span>
+        </button>
+      </nav>
+
+      <div class="status-pill" id="apiStatusPill" title="Backend connection status">
+        <span class="status-dot"></span>
+        <span id="apiStatusText">Connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Global Alert Banner -->
+    <div id="globalAlert" class="alert hidden" role="alert"></div>
+
+    <!-- TAB 1: PLANNER + ACTIVE ITINERARY VIEWER -->
+    <section id="tab-planner" class="tab-panel active">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow">AI Travel Architect · Llama 3.3 70B</span>
+          <h1>Craft bespoke day-by-day journeys, then book in one click.</h1>
+          <p>
+            Tell us where you want to go, your pace, and your budget. VoyageAI designs a
+            coherent daily itinerary with dining picks and local tips, saves it to your library,
+            and lets you manage trip bookings effortlessly.
+          </p>
+          <div class="quick-destinations" aria-label="Popular destination ideas">
+            <span class="quick-label">Try:</span>
+            <button type="button" class="chip-btn" data-dest="Kyoto, Japan">Kyoto, Japan</button>
+            <button type="button" class="chip-btn" data-dest="Amalfi Coast, Italy">Amalfi Coast, Italy</button>
+            <button type="button" class="chip-btn" data-dest="Reykjavik, Iceland">Reykjavik, Iceland</button>
+            <button type="button" class="chip-btn" data-dest="Marrakech, Morocco">Marrakech, Morocco</button>
+            <button type="button" class="chip-btn" data-dest="Lisbon, Portugal">Lisbon, Portugal</button>
+          </div>
+        </div>
+
+        <form id="plannerForm" class="planner-form" novalidate>
+          <div class="form-grid">
+            <div class="field field-full">
+              <label for="destinationInput">Destination <span class="req">*</span></label>
+              <input
+                id="destinationInput"
+                name="destination"
+                type="text"
+                placeholder="e.g., Tokyo, Japan or Swiss Alps"
+                required
+                minlength="2"
+                maxlength="120"
+              />
+            </div>
+
+            <div class="field">
+              <label for="daysInput">
+                Duration: <strong id="daysValueLabel">4 days</strong>
+              </label>
+              <div class="range-row">
+                <input
+                  id="daysRange"
+                  type="range"
+                  min="1"
+                  max="14"
+                  value="4"
+                  aria-label="Duration in days slider"
+                />
+                <input
+                  id="daysInput"
+                  name="days"
+                  type="number"
+                  min="1"
+                  max="14"
+                  value="4"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="travelersInput">Travelers</label>
+              <input
+                id="travelersInput"
+                name="travelers"
+                type="number"
+                min="1"
+                max="20"
+                value="2"
+                required
+              />
+            </div>
+
+            <div class="field field-full">
+              <span class="field-label">Budget Tier</span>
+              <div class="segmented-cards" role="radiogroup" aria-label="Budget Tier">
+                <label class="seg-card">
+                  <input type="radio" name="budget" value="budget" />
+                  <span class="seg-title">Budget</span>
+                  <span class="seg-sub">Smart &amp; local</span>
+                </label>
+                <label class="seg-card">
+                  <input type="radio" name="budget" value="moderate" checked />
+                  <span class="seg-title">Moderate</span>
+                  <span class="seg-sub">Balanced comfort</span>
+                </label>
+                <label class="seg-card">
+                  <input type="radio" name="budget" value="luxury" />
+                  <span class="seg-title">Luxury</span>
+                  <span class="seg-sub">Curated &amp; elevated</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field field-full">
+              <span class="field-label">Travel Style</span>
+              <div class="style-pills" id="travelStyleGroup" role="radiogroup" aria-label="Travel Style">
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="cultural" checked />
+                  <span>Cultural</span>
+                </label>
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="adventure" />
+                  <span>Adventure</span>
+                </label>
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="relaxation" />
+                  <span>Relaxation</span>
+                </label>
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="foodie" />
+                  <span>Foodie</span>
+                </label>
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="romantic" />
+                  <span>Romantic</span>
+                </label>
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="family" />
+                  <span>Family</span>
+                </label>
+                <label class="pill-option">
+                  <input type="radio" name="travel_style" value="solo" />
+                  <span>Solo</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field field-full">
+              <label for="preferencesInput">Preferences &amp; Must-Haves</label>
+              <textarea
+                id="preferencesInput"
+                name="preferences"
+                rows="3"
+                placeholder="e.g., hidden cafés, scenic viewpoints, vegetarian food, slow mornings, museum passes..."
+                maxlength="1000"
+              ></textarea>
+            </div>
+
+            <div class="field field-full checkbox-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="saveToDbCheckbox" checked />
+                <span>Automatically save generated itinerary to Supabase library</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="plannerError" class="inline-error hidden" role="alert"></div>
+
+          <button type="submit" id="generateBtn" class="btn btn-primary btn-lg btn-block">
+            <span class="btn-spinner hidden" id="generateSpinner" aria-hidden="true"></span>
+            <span id="generateBtnText">Generate Personalized Itinerary</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Loading Skeleton during Generation -->
+      <div id="itineraryLoading" class="loading-panel hidden" aria-live="polite">
+        <div class="pulse-ring"></div>
+        <h3>Designing your personalized itinerary...</h3>
+        <p>Groq Llama 3.3 70B is organizing routes, neighborhoods, dining, and pacing.</p>
+      </div>
+
+      <!-- Generated / Active Itinerary Output -->
+      <article id="itineraryViewer" class="itinerary-viewer hidden" aria-live="polite">
+        <div class="itinerary-header-card">
+          <div class="itinerary-header-top">
+            <div>
+              <div class="meta-badges" id="viewerBadges"></div>
+              <h2 id="viewerTitle"></h2>
+              <p class="viewer-summary" id="viewerSummary"></p>
+            </div>
+            <div class="viewer-actions">
+              <button type="button" class="btn btn-accent" id="bookCurrentTripBtn">
+                Book This Trip
+              </button>
+              <button type="button" class="btn btn-secondary hidden" id="saveCurrentTripBtn">
+                Save to Library
+              </button>
+              <button type="button" class="btn btn-ghost hidden" id="renameCurrentTripBtn">
+                Rename
+              </button>
+              <button type="button" class="btn btn-ghost" id="printTripBtn">
+                Print
+              </button>
+            </div>
+          </div>
+
+          <div class="highlights-strip" id="viewerHighlights"></div>
+        </div>
+
+        <div class="itinerary-layout">
+          <div class="days-column">
+            <div class="section-bar">
+              <h3>Day-by-Day Schedule</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="toggleAllDaysBtn">
+                Collapse All
+              </button>
+            </div>
+            <div id="daysContainer" class="days-list"></div>
+          </div>
+
+          <aside class="tips-column">
+            <div class="tip-card">
+              <h4>Local Transport Tips</h4>
+              <ul id="transportTipsList" class="clean-list"></ul>
+            </div>
+            <div class="tip-card">
+              <h4>Smart Packing List</h4>
+              <ul id="packingTipsList" class="clean-list"></ul>
+            </div>
+          </aside>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 2: SAVED ITINERARIES -->
+    <section id="tab-itineraries" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Saved Itineraries</h2>
+          <p>Browse, revisit, rename, or book any itinerary stored in Supabase.</p>
+        </div>
+        <div class="panel-controls">
+          <div class="search-box">
+            <input
+              type="search"
+              id="itinerarySearchInput"
+              placeholder="Filter by destination..."
+              aria-label="Filter saved itineraries by destination"
+            />
+          </div>
+          <button type="button" class="btn btn-secondary" id="refreshItinerariesBtn">
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <div id="itinerariesError" class="inline-error hidden" role="alert"></div>
+      <div id="itinerariesGrid" class="cards-grid"></div>
+    </section>
+
+    <!-- TAB 3: BOOKINGS MANAGEMENT -->
+    <section id="tab-bookings" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Trip Bookings</h2>
+          <p>Submit new booking requests, confirm reservations, or update travel dates.</p>
+        </div>
+        <div class="panel-controls">
+          <button type="button" class="btn btn-primary" id="newBookingBtn">
+            + New Booking Request
+          </button>
+          <button type="button" class="btn btn-secondary" id="refreshBookingsBtn">
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-row" id="bookingStatsRow">
+        <div class="stat-box">
+          <span class="stat-label">Total Bookings</span>
+          <strong class="stat-value" id="statTotalBookings">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Pending</span>
+          <strong class="stat-value text-amber" id="statPendingBookings">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Confirmed</span>
+          <strong class="stat-value text-emerald" id="statConfirmedBookings">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Estimated Value</span>
+          <strong class="stat-value" id="statEstimatedTotal">$0</strong>
+        </div>
+      </div>
+
+      <div class="filter-bar" role="tablist" aria-label="Booking status filter">
+        <button type="button" class="filter-pill active" data-status="all">All</button>
+        <button type="button" class="filter-pill" data-status="pending">Pending</button>
+        <button type="button" class="filter-pill" data-status="confirmed">Confirmed</button>
+        <button type="button" class="filter-pill" data-status="cancelled">Cancelled</button>
+      </div>
+
+      <div id="bookingsError" class="inline-error hidden" role="alert"></div>
+      <div id="bookingsList" class="bookings-list"></div>
+    </section>
+  </main>
+
+  <!-- BOOKING CREATE / EDIT MODAL -->
+  <div id="bookingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bookingModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="bookingModalTitle">Book Your Trip</h3>
+        <button type="button" class="icon-close" id="closeBookingModalBtn" aria-label="Close modal">
+          &times;
+        </button>
+      </div>
+
+      <form id="bookingForm" class="modal-body" novalidate>
+        <input type="hidden" id="bookingEditId" />
+
+        <div class="form-grid">
+          <div class="field field-full" id="linkedItineraryField">
+            <label for="bookingItinerarySelect">Link Saved Itinerary (Optional)</label>
+            <select id="bookingItinerarySelect">
+              <option value="">-- Custom / Standalone Booking --</option>
+            </select>
+          </div>
+
+          <div class="field field-full">
+            <label for="bookingDestination">Destination <span class="req">*</span></label>
+            <input id="bookingDestination" type="text" required minlength="2" maxlength="120" />
+          </div>
+
+          <div class="field">
+            <label for="bookingName">Traveler Full Name <span class="req">*</span></label>
+            <input id="bookingName" type="text" required minlength="2" maxlength="120" />
+          </div>
+
+          <div class="field">
+            <label for="bookingEmail">Email Address <span class="req">*</span></label>
+            <input id="bookingEmail" type="email" required placeholder="alex@example.com" />
+          </div>
+
+          <div class="field">
+            <label for="bookingPhone">Phone Number</label>
+            <input id="bookingPhone" type="tel" placeholder="+1 555 234 5678" maxlength="40" />
+          </div>
+
+          <div class="field">
+            <label for="bookingTravelers">Travelers</label>
+            <input id="bookingTravelers" type="number" min="1" max="20" value="2" required />
+          </div>
+
+          <div class="field">
+            <label for="bookingStartDate">Start Date <span class="req">*</span></label>
+            <input id="bookingStartDate" type="date" required />
+          </div>
+
+          <div class="field">
+            <label for="bookingEndDate">End Date <span class="req">*</span></label>
+            <input id="bookingEndDate" type="date" required />
+          </div>
+
+          <div class="field field-full">
+            <label for="bookingTier">Accommodation Tier</label>
+            <select id="bookingTier">
+              <option value="budget">Budget — Clean hostels &amp; guesthouses ($85/night base)</option>
+              <option value="standard" selected>Standard — Boutique 3-star stays ($160/night base)</option>
+              <option value="comfort">Comfort — 4-star hotels &amp; central suites ($260/night base)</option>
+              <option value="luxury">Luxury — 5-star resorts &amp; private transfers ($480/night base)</option>
+            </select>
+          </div>
+
+          <div class="field field-full">
+            <label for="bookingRequests">Special Requests</label>
+            <textarea
+              id="bookingRequests"
+              rows="3"
+              placeholder="Airport pickup, dietary needs, adjoining rooms, late check-in..."
+              maxlength="1000"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="price-preview-bar">
+          <div>
+            <span class="price-preview-label">Estimated Package Price</span>
+            <small id="priceBreakdownText">Select dates to calculate</small>
+          </div>
+          <strong id="pricePreviewValue">$0.00</strong>
+        </div>
+
+        <div id="bookingFormError" class="inline-error hidden" role="alert"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelBookingModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submitBookingBtn">
+            <span class="btn-spinner hidden" id="bookingSpinner" aria-hidden="true"></span>
+            <span id="submitBookingText">Submit Booking Request</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- RENAME ITINERARY MODAL -->
+  <div id="renameModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="renameModalTitle">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="renameModalTitle">Rename Itinerary</h3>
+        <button type="button" class="icon-close" id="closeRenameModalBtn" aria-label="Close modal">
+          &times;
+        </button>
+      </div>
+      <form id="renameForm" class="modal-body" novalidate>
+        <input type="hidden" id="renameItineraryId" />
+        <div class="field">
+          <label for="renameTitleInput">Itinerary Title <span class="req">*</span></label>
+          <input id="renameTitleInput" type="text" required minlength="2" maxlength="200" />
+        </div>
+        <div id="renameError" class="inline-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelRenameModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveRenameBtn">Save Title</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">Confirm Deletion</h3>
+        <button type="button" class="icon-close" id="closeConfirmModalBtn" aria-label="Close modal">
+          &times;
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage">Are you sure you want to delete this item?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="cancelConfirmBtn">Keep It</button>
+        <button type="button" class="btn btn-danger" id="proceedConfirmBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
