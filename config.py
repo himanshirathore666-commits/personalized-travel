@@ -21,7 +21,7 @@ class Settings:
         self.groq_api_key: str = os.getenv("GROQ_API_KEY", "").strip()
         self.supabase_url: str = os.getenv("SUPABASE_URL", "").strip()
         self.supabase_key: str = os.getenv("SUPABASE_KEY", "").strip()
-        self.groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-instant").strip()
+        self.groq_model: str = os.getenv("GROQ_MODEL","llama-3.1-80b-instant").strip()
 
         raw_origins = os.getenv(
             "ALLOWED_ORIGINS",

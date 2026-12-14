@@ -268,3 +268,148 @@ def list_bookings() -> list[dict[str, Any]]:
         return get_all_bookings()
     except DatabaseError as db_err:
         raise HTTPException(status_code=db_err.status_code, detail=db_err.message) from db_err
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # ya apna frontend URL/port daal sakti ho
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "message": "Backend is running"}
+
+
+@app.post("/generate-itinerary")
+def create_itinerary(request: TravelRequest):
+    # Agar tumhara generate_itinerary(request) function already hai, toh use call karo
+    # Warna yahan Groq client se itinerary generate karke return karo:
+    if not groq_client:
+        raise HTTPException(
+            status_code=500,
+            detail=groq_init_error or "Groq client not initialized",
+        )
+
+    prompt = (
+        f"Create a personalized travel itinerary for {request.destination}. "
+        f"Budget: {request.budget}, Travel style: {request.travel_style}, "
+        f"Preferences: {request.preferences}."
+    )
+
+    completion = groq_client.chat.completions.create(
+        model=GROQ_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+    )
+
+    itinerary_text = completion.choices[0].message.content
+    return {
+        "destination": request.destination,
+        "itinerary": itinerary_text,
+    }
+GROQ_MODEL = "openai/gpt-oss-20b"
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "message": "Backend is running"}
+
+
+@app.post("/generate-itinerary")
+def create_itinerary(request: TravelRequest):
+    if not groq_client:
+        raise HTTPException(
+            status_code=500,
+            detail=groq_init_error or "Groq client not initialized",
+        )
+
+    try:
+        prompt = (
+            f"Create a personalized travel itinerary for {request.destination}. "
+            f"Budget: {request.budget}, Travel style: {request.travel_style}, "
+            f"Preferences: {request.preferences}."
+        )
+
+        completion = groq_client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+        )
+
+        itinerary_text = completion.choices[0].message.content
+        return {
+            "destination": request.destination,
+            "itinerary": itinerary_text,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+        bookings_db = []
+
+
+@app.post("/bookings")
+def create_booking(booking: dict):
+    bookings_db.append(booking)
+    return {
+        "status": "confirmed",
+        "message": "Booking submitted successfully",
+        "booking": booking,
+    }
+
+bookings_db = []
+
+
+@app.post("/bookings")
+def create_booking(booking: dict):
+    bookings_db.append(booking)
+    return {
+        "status": "confirmed",
+        "message": "Booking submitted successfully",
+        "booking": booking,
+    }
+
+bookings_db = []
+@app.get("/bookings")
+def get_bookings():
+    return {"bookings": bookings_db}
+bookings_db: list[dict] = []
+
+
+@app.get("/bookings")
+def get_bookings():
+    return bookings_db
+
+
+@app.post("/bookings")
+def create_booking(booking: dict):
+    record = {
+        "id": len(bookings_db) + 1,
+        "status": booking.get("status") or "Pending",
+        **booking,
+    }
+    bookings_db.append(record)
+    return record
+    itineraries_db: list[dict] = []
+
+
+@app.get("/itineraries")
+def get_itineraries():
+    return itineraries_db
+
+
+@app.post("/itineraries")
+def save_itinerary(itinerary: dict):
+    record = {
+        "id": len(itineraries_db) + 1,
+        **itinerary,
+    }
+    itineraries_db.append(record)
+    return record
+    itineraries_db: list[dict] = []
+    itineraries_db: list[dict] = []
+    bookings_db: list[dict] = []
+itineraries_db: list[dict] = []
+
+

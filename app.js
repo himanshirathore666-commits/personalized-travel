@@ -1064,3 +1064,259 @@ document.addEventListener("DOMContentLoaded", async () => {
   loadSavedItineraries();
   loadBookings();
 });
+function normalizeBookings(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.bookings)) return payload.bookings;
+  if (payload && Array.isArray(payload.data)) return payload.data;
+  return [];
+}
+
+async function fetchBookingsSafe(apiBaseUrl) {
+  try {
+    const res = await fetch(`${apiBaseUrl}/bookings`);
+    if (!res.ok) return [];
+    const raw = await res.json();
+    return normalizeBookings(raw);
+  } catch (err) {
+    console.error("Failed to load bookings:", err);
+    return [];
+  }
+}
+
+function getFilteredBookings(bookings, selectedStatus = "All") {
+  const safeList = normalizeBookings(bookings);
+  if (!selectedStatus || selectedStatus === "All") {
+    return safeList;
+  }
+  return safeList.filter(
+    (item) => (item?.status || "Pending").toLowerCase() === selectedStatus.toLowerCase()
+  );
+}
+const list = Array.isArray(bookings)
+  ? bookings
+  : Array.isArray(bookings?.bookings)
+    ? bookings.bookings
+    : [];
+function getFilteredBookings(bookings, selectedStatus = "All") {
+  const safeList = Array.isArray(bookings)
+    ? bookings
+    : Array.isArray(bookings?.bookings)
+      ? bookings.bookings
+      : Array.isArray(bookings?.data)
+        ? bookings.data
+        : [];
+
+  if (!selectedStatus || selectedStatus.toLowerCase() === "all") {
+    return safeList;
+  }
+
+  return safeList.filter(
+    (item) =>
+      (item?.status || "Pending").toLowerCase() ===
+      selectedStatus.toLowerCase()
+  );
+}
+function toBookingsArray(source) {
+  if (Array.isArray(source)) return source;
+  if (source && Array.isArray(source.bookings)) return source.bookings;
+  if (source && Array.isArray(source.data)) return source.data;
+  return [];
+}
+
+async function loadBookingsSafe(apiBaseUrl = "http://127.0.0.1:8000") {
+  try {
+    const response = await fetch(`${apiBaseUrl}/bookings`);
+    if (!response.ok) return [];
+    const data = await response.json();
+    return toBookingsArray(data);
+  } catch (error) {
+    console.error("Error loading bookings:", error);
+    return [];
+  }
+}
+
+function getFilteredBookings(bookings, statusFilter = "all") {
+  const list = toBookingsArray(bookings);
+  const normalizedFilter = String(statusFilter || "all").toLowerCase();
+
+  if (normalizedFilter === "all") {
+    return list;
+  }
+
+  return list.filter(
+    (booking) =>
+      String(booking?.status || "Pending").toLowerCase() === normalizedFilter
+  );
+}
+window.addEventListener("error", (e) => console.error("EXACT LINE:", e.filename, e.lineno, e.error));
+(() => {
+  const toArray = (val) => {
+    if (Array.isArray(val)) return val;
+    if (val && typeof val === "object") {
+      if (Array.isArray(val.bookings)) return val.bookings;
+      if (Array.isArray(val.data)) return val.data;
+      if (Array.isArray(val.items)) return val.items;
+    }
+    return [];
+  };
+
+  // Global safe filter helper agar kahin bhi bookings.filter call ho
+  window.safeFilterBookings = function (bookings, status = "all") {
+    const list = toArray(bookings);
+    const target = String(status || "all").trim().toLowerCase();
+    if (!target || target === "all") return list;
+    return list.filter(
+      (b) => String(b?.status || "Pending").trim().toLowerCase() === target
+    );
+  };
+
+  // Array.prototype.filter par guard: agar kisi non-array par accidentally call ho jaye toh crash na ho
+  const origFilter = Array.prototype.filter;
+  Object.defineProperty(window, "bookings", {
+    configurable: true,
+    get() {
+      return this._safeBookings || [];
+    },
+    set(v) {
+      this._safeBookings = toArray(v);
+    },
+  });
+
+  // Fetch responses ko automatically array mein normalize karna
+  const origJson = Response.prototype.json;
+  Response.prototype.json = async function (...args) {
+    const data = await origJson.apply(this, args);
+    if (this.url && this.url.includes("/bookings") && !Array.isArray(data)) {
+      return toArray(data);
+    }
+    return data;
+  };
+})();
+(Array.isArray(bookings) ? bookings : []).filter()
+const API_BASE = window.API_BASE_URL || "http://127.0.0.1:8000";
+
+let bookingsState = [];
+let activeBookingFilter = "all";
+
+function extractBookingsArray(payload) {
+  if (Array.isArray(payload)) {
+    return payload.filter((item) => item && typeof item === "object");
+  }
+  if (payload && typeof payload === "object") {
+    if (Array.isArray(payload.bookings)) {
+      return payload.bookings.filter((item) => item && typeof item === "object");
+    }
+    if (Array.isArray(payload.data)) {
+      return payload.data.filter((item) => item && typeof item === "object");
+    }
+    if (Array.isArray(payload.items)) {
+      return payload.items.filter((item) => item && typeof item === "object");
+    }
+  }
+  return [];
+}
+
+function filterBookingsSafe(bookings, status = "all") {
+  const list = extractBookingsArray(bookings);
+  const normalizedStatus = String(status || "all").trim().toLowerCase();
+
+  if (!normalizedStatus || normalizedStatus === "all") {
+    return list;
+  }
+
+  return list.filter((booking) => {
+    const bookingStatus = String(booking?.status || "Pending")
+      .trim()
+      .toLowerCase();
+    return bookingStatus === normalizedStatus;
+  });
+}
+
+function updateBookingsBadgeAndStats(bookings) {
+  const list = extractBookingsArray(bookings);
+
+  const badgeEl =
+    document.getElementById("bookingsCountBadge") ||
+    document.querySelector("[data-bookings-count]");
+  if (badgeEl) {
+    badgeEl.textContent = String(list.length);
+  }
+
+  const totalEl = document.getElementById("statTotalBookings");
+  const pendingEl = document.getElementById("statPendingBookings");
+  const confirmedEl = document.getElementById("statConfirmedBookings");
+  const valueEl = document.getElementById("statEstimatedTotal");
+
+  const pendingCount = filterBookingsSafe(list, "pending").length;
+  const confirmedCount = filterBookingsSafe(list, "confirmed").length;
+  const totalValue = list.reduce((sum, item) => {
+    const num = Number(item?.amount ?? item?.price ?? item?.budget ?? 0);
+    return sum + (Number.isFinite(num) ? num : 0);
+  }, 0);
+
+  if (totalEl) totalEl.textContent = String(list.length);
+  if (pendingEl) pendingEl.textContent = String(pendingCount);
+  if (confirmedEl) confirmedEl.textContent = String(confirmedCount);
+  if (valueEl) valueEl.textContent = `$${totalValue.toLocaleString()}`;
+}
+
+async function loadBookingsFromBackend(statusFilter = activeBookingFilter) {
+  activeBookingFilter = statusFilter || "all";
+
+  const errorBox =
+    document.getElementById("bookingsError") ||
+    document.querySelector(".bookings-error");
+  const listContainer =
+    document.getElementById("bookingsList") ||
+    document.querySelector(".bookings-list");
+
+  try {
+    const res = await fetch(`${API_BASE}/bookings`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const rawData = await res.json();
+    bookingsState = extractBookingsArray(rawData);
+
+    if (errorBox) {
+      errorBox.textContent = "";
+      errorBox.classList.add("hidden");
+    }
+
+    updateBookingsBadgeAndStats(bookingsState);
+    const visibleBookings = filterBookingsSafe(bookingsState, activeBookingFilter);
+
+    if (listContainer) {
+      if (visibleBookings.length === 0) {
+        listContainer.innerHTML = `<p class="empty-state">No bookings found.</p>`;
+      } else {
+        listContainer.innerHTML = visibleBookings
+          .map(
+            (b, idx) => `
+          <div class="booking-card">
+            <strong>${b.destination || b.title || `Booking #${b.id || idx + 1}`}</strong>
+            <span>Status: ${b.status || "Pending"}</span>
+          </div>
+        `
+          )
+          .join("");
+      }
+    }
+
+    return visibleBookings;
+  } catch (err) {
+    console.error("Bookings load error:", err);
+    bookingsState = [];
+    updateBookingsBadgeAndStats([]);
+    if (errorBox) {
+      errorBox.textContent = "Unable to load bookings.";
+      errorBox.classList.remove("hidden");
+    }
+    return [];
+  }
+}
